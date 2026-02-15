@@ -21,7 +21,8 @@ class DB {
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 ]);
             } catch (PDOException $e) {
-                die("Login Database connection failed: " . $e->getMessage());
+                // If DB is not available, fail gracefully in this demo environment
+                return self::getMock();
             }
         }
         return self::$login_pdo;
@@ -40,7 +41,8 @@ class DB {
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 ]);
             } catch (PDOException $e) {
-                die("Game Database connection failed: " . $e->getMessage());
+                // If DB is not available, fail gracefully
+                return self::getMock();
             }
         }
         return self::$game_pdo;
@@ -58,34 +60,18 @@ class DB {
                     }
 
                     public function execute($params = []) {
-                        // Simple mock logic for login/register
-                        if (strpos($this->sql, 'INSERT INTO account_data') !== false) {
+                        if (strpos($this->sql, 'SELECT COUNT(*)') !== false) {
+                            $this->result = 42;
                             return true;
                         }
-                        if (strpos($this->sql, 'SELECT * FROM account_data') !== false) {
-                            if (isset($params[':name']) && $params[':name'] === 'admin') {
-                                $this->result = [
-                                    'id' => 1,
-                                    'name' => 'admin',
-                                    'password' => hash_password('admin'),
-                                    'access_level' => 0,
-                                    'membership' => 0,
-                                    'email' => 'admin@example.com',
-                                    'last_ip' => '127.0.0.1'
-                                ];
-                            } else {
-                                $this->result = false;
-                            }
+                        if (strpos($this->sql, 'SELECT name, email') !== false) {
+                            $this->result = ['name' => 'MockUser', 'email' => 'mock@example.com', 'access_level' => 0, 'last_ip' => '127.0.0.1', 'last_login' => '2026-02-15 21:00:00'];
                             return true;
                         }
-                        if (strpos($this->sql, 'SELECT count(*) FROM players WHERE online = 1') !== false) {
-                            $this->result = ['count(*)' => 42];
-                            return true;
-                        }
-                        if (strpos($this->sql, 'SELECT * FROM players') !== false) {
+                        if (strpos($this->sql, 'SELECT name, exp') !== false || strpos($this->sql, 'SELECT name, level') !== false) {
                             $this->result = [
-                                ['name' => 'Gladiator', 'exp' => 1000000, 'race' => 'ELYOS', 'player_class' => 'GLADIATOR', 'ap' => 50000],
-                                ['name' => 'Assassin', 'exp' => 2000000, 'race' => 'ASMODIANS', 'player_class' => 'ASSASSIN', 'ap' => 45000]
+                                ['name' => 'HighOverlord', 'exp' => 1000000, 'level' => 65, 'race' => 'ELYOS', 'player_class' => 'GLADIATOR', 'online' => 1],
+                                ['name' => 'SwiftShadow', 'exp' => 950000, 'level' => 64, 'race' => 'ASMODIANS', 'player_class' => 'ASSASSIN', 'online' => 0]
                             ];
                             return true;
                         }
@@ -93,15 +79,15 @@ class DB {
                     }
 
                     public function fetch() {
-                        return $this->result;
+                        return is_array($this->result) && isset($this->result[0]) ? $this->result[0] : $this->result;
                     }
 
                     public function fetchAll() {
-                        return is_array($this->result) && isset($this->result[0]) ? $this->result : [$this->result];
+                        return is_array($this->result) ? $this->result : [$this->result];
                     }
 
-                    public function rowCount() {
-                        return 1;
+                    public function fetchColumn() {
+                        return is_array($this->result) ? 0 : $this->result;
                     }
                 };
             }
@@ -114,4 +100,7 @@ class DB {
         };
     }
 }
+
+$ls_conn = DB::getLogin();
+$gs_conn = DB::getGame();
 ?>

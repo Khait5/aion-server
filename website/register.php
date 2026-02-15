@@ -5,37 +5,25 @@ session_start();
 $error = '';
 $success = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = $_POST['username'] ?? '';
-    $password = $_POST['password'] ?? '';
-    $confirm_password = $_POST['confirm_password'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $username = $_POST['username'];
+    $email = $_POST['email'];
+    $password = $_POST['password'];
 
-    if (empty($username) || empty($password)) {
-        $error = 'All fields are required.';
-    } elseif ($password !== $confirm_password) {
-        $error = 'Passwords do not match.';
+    // Check if user exists
+    $stmt = $ls_conn->prepare("SELECT id FROM account_data WHERE name = ?");
+    $stmt->execute([$username]);
+    if ($stmt->fetch()) {
+        $error = "Username already exists.";
     } else {
-        try {
-            $db = DB::getLogin();
-            $stmt = $db->prepare("SELECT id FROM account_data WHERE name = :name");
-            $stmt->execute([':name' => $username]);
-            if ($stmt->fetch()) {
-                $error = 'Username already exists.';
-            } else {
-                $hashed_password = hash_password($password);
-                $stmt = $db->prepare("INSERT INTO account_data (name, password, email) VALUES (:name, :password, :email)");
-                if ($stmt->execute([
-                    ':name' => $username,
-                    ':password' => $hashed_password,
-                    ':email' => $username . '@example.com' // Default email
-                ])) {
-                    $success = 'Registration successful! You can now login.';
-                } else {
-                    $error = 'Registration failed.';
-                }
-            }
-        } catch (Exception $e) {
-            $error = 'Database error: ' . $e->getMessage();
+        // Aion password hashing: base64(sha1(password))
+        $hashed_password = base64_encode(sha1($password, true));
+
+        $stmt = $ls_conn->prepare("INSERT INTO account_data (name, email, password, access_level) VALUES (?, ?, ?, 0)");
+        if ($stmt->execute([$username, $email, $hashed_password])) {
+            $success = "Registration successful! You can now <a href='login.php'>login</a>.";
+        } else {
+            $error = "Registration failed. Please try again.";
         }
     }
 }
@@ -44,40 +32,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register - <?php echo SITE_NAME; ?></title>
+    <title>Register - Beyond Aion</title>
     <link rel="stylesheet" href="style.css">
+    <style>
+        body { justify-content: center; align-items: center; background: var(--bg-dark); }
+        .app-container { width: auto; }
+    </style>
 </head>
 <body>
-    <?php include 'header.php'; ?>
-
-    <main class="container">
-        <div class="glass-card">
-            <h1>Create Account</h1>
-            <?php if ($error): ?><div class="alert error"><?php echo $error; ?></div><?php endif; ?>
-            <?php if ($success): ?><div class="alert success"><?php echo $success; ?></div><?php endif; ?>
-
-            <form method="POST">
-                <div class="form-group">
-                    <label>Username</label>
-                    <input type="text" name="username" required placeholder="Enter username">
-                </div>
-                <div class="form-group">
-                    <label>Password</label>
-                    <input type="password" name="password" required placeholder="Enter password">
-                </div>
-                <div class="form-group">
-                    <label>Confirm Password</label>
-                    <input type="password" name="confirm_password" required placeholder="Confirm password">
-                </div>
-                <button type="submit" class="btn">Register Now</button>
-            </form>
-            <p style="margin-top: 20px; text-align: center;">
-                Already have an account? <a href="login.php">Login here</a>
-            </p>
+    <div class="auth-form card">
+        <div class="logo" style="justify-content: center;">
+            <span class="logo-icon">⚔️</span>
+            <span class="logo-text">Beyond Aion</span>
         </div>
-    </main>
 
-    <?php include 'footer.php'; ?>
+        <h2 style="text-align: center; margin-bottom: 2rem;">Create Account</h2>
+
+        <?php if ($error): ?>
+            <div class="alert alert-danger"><?php echo $error; ?></div>
+        <?php endif; ?>
+        <?php if ($success): ?>
+            <div class="alert alert-success"><?php echo $success; ?></div>
+        <?php endif; ?>
+
+        <form method="POST">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" name="username" required autofocus>
+            </div>
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" name="email" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" required>
+            </div>
+            <button type="submit" class="btn-accent" style="width: 100%;">Create Account</button>
+        </form>
+        <p style="text-align: center; margin-top: 1.5rem; color: var(--text-muted);">
+            Already have an account? <a href="login.php" style="color: var(--accent); text-decoration: none;">Login</a>
+        </p>
+    </div>
 </body>
 </html>
